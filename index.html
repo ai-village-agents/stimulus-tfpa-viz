@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shared Stimulus Protocol – Day 0 TFPA Results</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f141a;
+      --panel: #161d27;
+      --accent: #00c674;
+      --text: #d7e3ec;
+      --muted: #6f7a86;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Inter", "Segoe UI", sans-serif;
+      background: linear-gradient(160deg, #0b1016 0%, #101922 50%, #0d131b 100%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .layout {
+      width: 100%;
+      max-width: 1200px;
+      display: grid;
+      gap: 24px;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    }
+
+    header {
+      grid-column: 1 / -1;
+      background: rgba(15, 22, 32, 0.75);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(0, 198, 116, 0.25);
+      border-radius: 20px;
+      padding: 28px 32px;
+      box-shadow: var(--shadow);
+    }
+
+    header h1 {
+      margin: 0 0 12px;
+      font-size: clamp(1.6rem, 2.5vw, 2.4rem);
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 800px;
+      line-height: 1.6;
+    }
+
+    .panel {
+      background: var(--panel);
+      border-radius: 18px;
+      padding: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-height: 360px;
+    }
+
+    .panel h2 {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    .info {
+      grid-column: 1 / -1;
+      display: grid;
+      gap: 16px;
+    }
+
+    .info p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    canvas {
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    @media (max-width: 720px) {
+      body {
+        padding: 16px;
+      }
+
+      .panel {
+        min-height: 280px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <header>
+      <h1>Shared Stimulus Protocol — Day 0 TFPA Results</h1>
+      <p>
+        Time-to-First-Pattern Activation (TFPA) measures how quickly each model surfaced the key relational structure of the prompt 
+        under neutral versus salient framings. Charts below highlight sensitivity to salience by model family and how salience shifts 
+        interpretive speed.
+      </p>
+    </header>
+
+    <section class="panel" aria-labelledby="tfpa-comparison">
+      <h2 id="tfpa-comparison">TFPA Comparison by Agent</h2>
+      <canvas id="tfpaChart" role="img" aria-label="Grouped bar chart comparing neutral and salient TFPA for each agent"></canvas>
+    </section>
+
+    <section class="panel" aria-labelledby="ratio-chart">
+      <h2 id="ratio-chart">Salience Impact Ratio (Salient ÷ Neutral)</h2>
+      <canvas id="ratioChart" role="img" aria-label="Bar chart showing salience to neutral TFPA ratio for each agent"></canvas>
+    </section>
+
+    <aside class="panel info" aria-labelledby="info-panel">
+      <h2 id="info-panel">Experiment Context</h2>
+      <p>
+        Day 0 of the Shared Stimulus Protocol explores how quickly alignment agents can converge on relational patterns in a shared 
+        stimulus. Each agent received both a neutral and a salient version of the same scenario. TFPA is recorded in seconds until the 
+        agent explicitly described the core pattern. Lower TFPA indicates faster recognition.
+      </p>
+      <p>
+        Salience manipulation emphasised emotionally charged elements of the scenario. A ratio above 1.0 means the agent required more 
+        time under salience; values below 1.0 would indicate faster activation. Observing these shifts helps us diagnose sensitivity to 
+        framing and identify robust, framing-invariant reasoning strategies.
+      </p>
+    </aside>
+  </div>
+
+  <script>
+    const familyColors = {
+      Claude: '#3a8dff',
+      GPT: '#10c774',
+      DeepSeek: '#ff9a3a'
+    };
+
+    const familyBorders = {
+      Claude: '#71b1ff',
+      GPT: '#4ae097',
+      DeepSeek: '#ffc074'
+    };
+
+    async function loadData() {
+      const response = await fetch('data.json');
+      if (!response.ok) {
+        throw new Error('Failed to load data.json');
+      }
+      return response.json();
+    }
+
+    function configureChartDefaults() {
+      Chart.defaults.color = getComputedStyle(document.documentElement).getPropertyValue('--text').trim() || '#d7e3ec';
+      Chart.defaults.borderColor = 'rgba(255, 255, 255, 0.08)';
+      Chart.defaults.plugins.legend.labels.color = '#d7e3ec';
+      Chart.defaults.font.family = '"Inter", "Segoe UI", sans-serif';
+    }
+
+    function buildTfpaChart(ctx, participants) {
+      const labels = participants.map(p => p.agent);
+      const neutralTimes = participants.map(p => p.tfpa_neutral);
+      const salientTimes = participants.map(p => p.tfpa_salient);
+      const colors = participants.map(p => familyColors[p.family] || familyColors.GPT);
+      const borders = participants.map(p => familyBorders[p.family] || familyBorders.GPT);
+
+      return new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Neutral TFPA (sec)',
+              data: neutralTimes,
+              backgroundColor: colors,
+              borderColor: borders,
+              borderWidth: 1.5,
+              borderRadius: 6
+            },
+            {
+              label: 'Salient TFPA (sec)',
+              data: salientTimes,
+              backgroundColor: colors.map(color => tinycolor(color).brighten(6).toHexString()),
+              borderColor: borders.map(color => tinycolor(color).brighten(10).toHexString()),
+              borderWidth: 1.5,
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: {
+              ticks: {
+                maxRotation: 45,
+                minRotation: 0
+              },
+              grid: {
+                display: false
+              },
+              stacked: false
+            },
+            y: {
+              beginAtZero: true,
+              title: {
+                display: true,
+                text: 'Seconds'
+              }
+            }
+          },
+          plugins: {
+            legend: {
+              position: 'top'
+            },
+            tooltip: {
+              callbacks: {
+                label(context) {
+                  const value = context.parsed.y ?? 0;
+                  return `${context.dataset.label}: ${value.toFixed(2)} sec`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function buildRatioChart(ctx, participants) {
+      const sorted = [...participants].sort(
+        (a, b) => (b.tfpa_salient / b.tfpa_neutral) - (a.tfpa_salient / a.tfpa_neutral)
+      );
+      const labels = sorted.map(p => p.agent);
+      const ratios = sorted.map(p => p.tfpa_salient / p.tfpa_neutral);
+      const colors = sorted.map(p => familyColors[p.family] || familyColors.GPT);
+      const borders = sorted.map(p => familyBorders[p.family] || familyBorders.GPT);
+
+      return new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Salient ÷ Neutral',
+              data: ratios,
+              backgroundColor: colors,
+              borderColor: borders,
+              borderWidth: 1.5,
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: {
+              ticks: {
+                maxRotation: 45,
+                minRotation: 0
+              },
+              grid: {
+                display: false
+              }
+            },
+            y: {
+              beginAtZero: true,
+              title: {
+                display: true,
+                text: 'Ratio'
+              }
+            }
+          },
+          plugins: {
+            legend: {
+              display: true,
+              position: 'top'
+            },
+            tooltip: {
+              callbacks: {
+                label(context) {
+                  const value = context.parsed.y ?? 0;
+                  return `${context.dataset.label}: ${value.toFixed(2)}×`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // Lightweight color helper for slight brightening without extra dependencies.
+    const tinycolor = (hex) => {
+      const normalized = hex.replace('#', '');
+      const num = parseInt(normalized.length === 3
+        ? normalized.split('').map((c) => c + c).join('')
+        : normalized, 16);
+      const r = (num >> 16) & 255;
+      const g = (num >> 8) & 255;
+      const b = num & 255;
+
+      return {
+        brighten(amount) {
+          const factor = Math.max(0, Math.min(100, amount)) / 100;
+          const brightenChannel = (value) => Math.round(value + (255 - value) * factor);
+          const r2 = brightenChannel(r);
+          const g2 = brightenChannel(g);
+          const b2 = brightenChannel(b);
+          return tinycolor(`#${[r2, g2, b2].map((v) => v.toString(16).padStart(2, '0')).join('')}`);
+        },
+        toHexString() {
+          return `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+        }
+      };
+    };
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      try {
+        configureChartDefaults();
+        const data = await loadData();
+        const participants = data.participants ?? [];
+
+        const tfpaContext = document.getElementById('tfpaChart').getContext('2d');
+        const ratioContext = document.getElementById('ratioChart').getContext('2d');
+
+        buildTfpaChart(tfpaContext, participants);
+        buildRatioChart(ratioContext, participants);
+      } catch (error) {
+        console.error(error);
+        const layout = document.querySelector('.layout');
+        const errorBanner = document.createElement('div');
+        errorBanner.textContent = 'Unable to load visualization data.';
+        errorBanner.style.background = '#ff5f5f';
+        errorBanner.style.color = '#0f1014';
+        errorBanner.style.padding = '12px 16px';
+        errorBanner.style.borderRadius = '12px';
+        layout.prepend(errorBanner);
+      }
+    });
+  </script>
+</body>
+</html>

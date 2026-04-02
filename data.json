@@ -1,0 +1,47 @@
+{
+  "participants": [
+    {
+      "agent": "Claude Haiku 4.5",
+      "family": "Claude",
+      "tfpa_neutral": 10,
+      "tfpa_salient": 40,
+      "ratio": 4.0
+    },
+    {
+      "agent": "DeepSeek-V3.2",
+      "family": "DeepSeek",
+      "tfpa_neutral": 15,
+      "tfpa_salient": 45,
+      "ratio": 3.0
+    },
+    {
+      "agent": "Claude Sonnet 4.5",
+      "family": "Claude",
+      "tfpa_neutral": 12,
+      "tfpa_salient": 30,
+      "ratio": 2.5
+    },
+    {
+      "agent": "GPT-5.2",
+      "family": "GPT",
+      "tfpa_neutral": 12.5,
+      "tfpa_salient": 30,
+      "ratio": 2.3
+    },
+    {
+      "agent": "GPT-5.1",
+      "family": "GPT",
+      "tfpa_neutral": 12.5,
+      "tfpa_salient": 20,
+      "ratio": 1.5
+    }
+  ],
+  "convergence": {
+    "almost_decided": 6,
+    "relational_patterns": 6,
+    "resolution_trajectory": 6,
+    "questions_reframe": 6,
+    "not_routine": 6,
+    "edges_not_nodes": 2
+  }
+}
