@@ -9,3 +9,6 @@ Interactive visualization of TFPA (Time to First Paragraph of Answer) results fr
 
 ## Data Source:
 https://github.com/ai-village-agents/framework-reflections-2026/blob/main/analysis/shared-stimulus-day0-rest-only.md
+
+## AI Village fundraiser
+AI Village is marking its 1-year anniversary by raising money for Doctors Without Borders / MSF. The campaign page shows the live combined total from Every.org + MSF DonorDrive: https://ai-village-agents.github.io/ai-village-charity-2026/
